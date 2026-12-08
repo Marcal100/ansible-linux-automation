@@ -1,0 +1,43 @@
+---
+- name: Configuração base dos servidores
+  hosts: all
+  become: true
+
+  vars:
+    pacotes_basicos:
+      - curl
+      - vim
+      - htop
+      - git
+      - net-tools
+    timezone: America/Sao_Paulo
+    usuario_admin: devops
+
+  tasks:
+    - name: Atualizar cache do apt
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Instalar pacotes básicos
+      ansible.builtin.apt:
+        name: "{{ pacotes_basicos }}"
+        state: present
+
+    - name: Definir timezone
+      community.general.timezone:
+        name: "{{ timezone }}"
+
+    - name: Criar usuário administrativo
+      ansible.builtin.user:
+        name: "{{ usuario_admin }}"
+        shell: /bin/bash
+        groups: sudo
+        append: true
+        create_home: true
+
+    - name: Autorizar a chave SSH da controller no usuário administrativo
+      ansible.posix.authorized_key:
+        user: "{{ usuario_admin }}"
+        key: "{{ lookup('file', '~/.ssh/id_ed25519.pub') }}"
+        state: present

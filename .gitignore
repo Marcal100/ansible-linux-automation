@@ -1,0 +1,5 @@
+.vault_pass
+*.retry
+id_ed25519*
+*.pem
+.vscode/
