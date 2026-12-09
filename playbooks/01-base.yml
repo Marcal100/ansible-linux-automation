@@ -35,6 +35,8 @@
         groups: sudo
         append: true
         create_home: true
+        password: "{{ vault_senha_devops | password_hash('sha512') }}"
+        update_password: on_create
 
     - name: Autorizar a chave SSH da controller no usuário administrativo
       ansible.posix.authorized_key:
