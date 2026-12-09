@@ -1,0 +1,107 @@
+---
+- name: Nginx na web01
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Instalar Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Publicar página inicial
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Garantir Nginx ativo e habilitado
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Liberar HTTP (80) somente para a rede interna
+      community.general.ufw:
+        rule: allow
+        port: "80"
+        proto: tcp
+        src: 192.168.56.0/24
+
+- name: PostgreSQL na db01
+  hosts: db
+  become: true
+
+  vars:
+    db_nome: appdb
+    db_usuario: appuser
+
+  tasks:
+    - name: Instalar PostgreSQL e dependência do módulo
+      ansible.builtin.apt:
+        name:
+          - postgresql
+          - python3-psycopg2
+          - acl
+        state: present
+
+    - name: Garantir PostgreSQL ativo e habilitado
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+
+    - name: Localizar o postgresql.conf
+      ansible.builtin.find:
+        paths: /etc/postgresql
+        patterns: postgresql.conf
+        recurse: true
+      register: pg_conf
+
+    - name: Escutar também na rede interna
+      ansible.builtin.lineinfile:
+        path: "{{ pg_conf.files[0].path }}"
+        regexp: "^#?listen_addresses"
+        line: "listen_addresses = 'localhost,192.168.56.12'"
+      notify: Reiniciar PostgreSQL
+
+    - name: Permitir conexões da rede interna no pg_hba.conf
+      ansible.builtin.lineinfile:
+        path: "{{ pg_conf.files[0].path | dirname }}/pg_hba.conf"
+        line: "host    appdb    appuser    192.168.56.0/24    scram-sha-256"
+      notify: Reiniciar PostgreSQL
+
+    - name: Aplicar mudanças de configuração agora
+      ansible.builtin.meta: flush_handlers
+
+    - name: Criar banco de dados
+      become_user: postgres
+      community.postgresql.postgresql_db:
+        name: "{{ db_nome }}"
+
+    - name: Criar usuário do banco (senha vinda do Vault)
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: "{{ db_usuario }}"
+        password: "{{ vault_senha_db }}"
+
+    - name: Tornar o usuário dono do banco
+      become_user: postgres
+      community.postgresql.postgresql_db:
+        name: "{{ db_nome }}"
+        owner: "{{ db_usuario }}"
+
+    - name: Liberar PostgreSQL (5432) somente para a rede interna
+      community.general.ufw:
+        rule: allow
+        port: "5432"
+        proto: tcp
+        src: 192.168.56.0/24
+
+  handlers:
+    - name: Reiniciar PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: restarted
