@@ -1,0 +1,4 @@
+---
+pacotes_basicos: [curl, vim, htop, git, net-tools]
+timezone: America/Sao_Paulo
+usuario_admin: devops

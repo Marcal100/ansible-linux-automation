@@ -1,0 +1,19 @@
+---
+- name: Base e segurança em todos os servidores
+  hosts: all
+  become: true
+  roles:
+    - common
+    - security
+
+- name: Servidor web
+  hosts: web
+  become: true
+  roles:
+    - nginx
+
+- name: Servidor de banco de dados
+  hosts: db
+  become: true
+  roles:
+    - postgresql

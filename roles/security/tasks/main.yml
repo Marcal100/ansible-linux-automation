@@ -1,0 +1,39 @@
+---
+- name: Instalar UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Liberar SSH (22) antes de ativar o firewall
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Política padrão - bloquear entrada
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: Política padrão - permitir saída
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: Ativar o UFW
+  community.general.ufw:
+    state: enabled
+
+- name: Aplicar configuração segura do SSH
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+      PubkeyAuthentication yes
+      MaxAuthTries 3
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reiniciar SSH
